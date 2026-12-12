@@ -44,6 +44,7 @@ deps:
 	sudo -v
 	sudo apt-get update
 	sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y build-essential git make gcc g++ bc bison flex libssl-dev libncurses-dev libncurses5-dev libncursesw5-dev u-boot-tools device-tree-compiler texinfo texlive gawk binfmt-support fusefat debootstrap libpcre3 patchelf python3 python3-pip python3-venv python3-lxml python3-pyelftools parted dosfstools mtools e2fsprogs rsync util-linux wget curl xz-utils cmake dpkg-dev debhelper qemu-user-static ca-certificates pkg-config zstd file xxd cpio unzip lzop openssl libelf-dev
+	if ! mountpoint -q /proc/sys/fs/binfmt_misc; then sudo mount -t binfmt_misc binfmt_misc /proc/sys/fs/binfmt_misc; fi
 	sudo update-binfmts --enable qemu-arm || { sudo update-binfmts --import qemu-arm; sudo update-binfmts --enable qemu-arm; }
 	grep -q '^enabled' /proc/sys/fs/binfmt_misc/qemu-arm
 	test -x /usr/bin/qemu-arm-static
@@ -114,6 +115,13 @@ rootfs: sdk app
 	  if [[ -f "$(BASE_TAR)" ]]; then rm -f "$(BASE_TAR)"; fi
 	  grep -q 'v4l-utils' mk_debian_base.sh || sed -i 's/evtest usbutils binutils/evtest usbutils v4l-utils binutils/' mk_debian_base.sh
 	  grep -q 'v4l-utils' mk_debian_base.sh
+	  # Resolve the vendor's hardcoded Tailscale URL if that version vanished.
+	  pinned="$(grep -oE 'https://pkgs.tailscale.com/stable/debian/pool/tailscale_[^ ]+_armhf\.deb' mk_debian_base.sh | head -n1)"
+	  if ! curl -fsIL --retry 2 "$pinned" >/dev/null; then
+	    candidate="$(curl -fsSL --retry 3 https://pkgs.tailscale.com/stable/debian/dists/trixie/main/binary-armhf/Packages | awk '/^Filename: pool\/tailscale_.*_armhf\.deb$/ {print $2}' | sort -V | tail -n1)"
+	    [[ "$candidate" == pool/tailscale_*_armhf.deb ]]
+	    sed -i "s|$pinned|https://pkgs.tailscale.com/stable/debian/$candidate|" mk_debian_base.sh
+	  fi
 	  sudo -E env TARGET_ARCH=armhf DEBIAN_RELEASE=trixie DEBIAN_MIRROR="$(DEBIAN_MIRROR)" bash ./mk_debian_base.sh .
 	  cp "$(BASE_TAR)" "$(PRISTINE)"
 	fi
