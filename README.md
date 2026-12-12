@@ -204,3 +204,21 @@ Please run the relevant component builds and tests before submitting a change, k
 ## 📜 License
 
 NanoKVM-Go is released under the [GNU General Public License v3.0](LICENSE).
+
+### RTSP video and audio (opt-in)
+
+The NanoKVM server can serve the captured H.264 video and Opus audio over RTSP
+on `/live`. RTSP is disabled until `/etc/kvm/rtsp.json` exists. Create that
+file as root, give it mode `0600`, and set independent viewer credentials:
+
+```json
+{"address": ":8554", "username": "viewer", "password": "replace-with-a-strong-password"}
+```
+
+Restart the NanoKVM server with `sudo systemctl restart nanokvm-go` after creating or changing the file. A client can
+connect to `rtsp://viewer:YOUR_PASSWORD@DEVICE_ADDRESS:8554/live` over RTSP TCP.
+RTSP credentials and media are not encrypted, so use a trusted network or VPN.
+The stream shares the H.264 WebRTC capture reader; select H.264 WebRTC in the
+web interface. Other video modes make new RTSP requests return unavailable and
+may interrupt existing RTSP viewers. Hardware playback and A/V synchronization
+must be validated on a NanoKVM before relying on this feature.

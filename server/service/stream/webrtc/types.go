@@ -13,6 +13,8 @@ import (
 
 type WebRTCManager struct {
 	clients        map[*websocket.Conn]*Client
+	videoSinks     map[uint64]chan VideoSample
+	nextSinkID     uint64
 	clientSnapshot atomic.Pointer[[]*Client]
 	videoSending   int32
 	audioSending   int32

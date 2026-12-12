@@ -26,6 +26,7 @@ import (
 	"NanoKVM-Server/service/application"
 	"NanoKVM-Server/service/auth"
 	"NanoKVM-Server/service/rigel"
+	"NanoKVM-Server/service/rtsp"
 	"NanoKVM-Server/service/storage/diskfs"
 	"NanoKVM-Server/service/uistate"
 	"NanoKVM-Server/service/vm"
@@ -147,6 +148,16 @@ func syncHDMICaptureState() {
 
 func run() error {
 	conf := config.GetInstance()
+	if rtspConfig, err := rtsp.ReadConfig("/etc/kvm/rtsp.json"); err != nil {
+		log.Printf("RTSP configuration error: %v", err)
+	} else if rtspConfig != nil {
+		if rtspServer, err := rtsp.Start(*rtspConfig); err != nil {
+			log.Printf("RTSP server failed to start: %v", err)
+		} else {
+			defer rtspServer.Close()
+			log.Printf("RTSP server listening on %s", rtspConfig.Address)
+		}
+	}
 
 	gin.SetMode(gin.ReleaseMode)
 	r := gin.New()

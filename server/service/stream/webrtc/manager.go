@@ -20,6 +20,7 @@ import (
 func NewWebRTCManager() *WebRTCManager {
 	m := &WebRTCManager{
 		clients:      make(map[*websocket.Conn]*Client),
+		videoSinks:   make(map[uint64]chan VideoSample),
 		videoSending: 0,
 		audioSending: 0,
 		videoStatus:  0,
@@ -169,7 +170,7 @@ func (m *WebRTCManager) sendVideoStream() {
 	}
 
 	for range ticker.C {
-		if m.GetClientCount() == 0 {
+		if !m.hasVideoConsumers() {
 			log.Debugf("stop sending h264 stream")
 			return
 		}
@@ -185,7 +186,7 @@ func (m *WebRTCManager) sendVideoStream() {
 			// ReadH264 waits for a bounded interval in libkvm. Re-check the
 			// client count and stream type here so disconnects or a mode switch
 			// stop the reader promptly instead of keeping this drain loop alive.
-			if m.GetClientCount() == 0 {
+			if !m.hasVideoConsumers() {
 				break
 			}
 
@@ -246,6 +247,7 @@ func (m *WebRTCManager) writeVideoStream(frameCh <-chan videoFrame) {
 			Duration: elapsed,
 		}
 
+		m.publishVideo(frame)
 		for _, client := range m.getClients() {
 			client.track.writeVideo(sample)
 		}
