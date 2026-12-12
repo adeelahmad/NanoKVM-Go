@@ -11,7 +11,7 @@ WORK ?= $(ROOT)/.firmware-build
 SDK := $(WORK)/sdk
 OUT ?= $(ROOT)/dist/firmware
 SDK_URL ?= https://github.com/sipeed/maix_ax620e_sdk.git
-SDK_REF ?=
+SDK_REF ?= d781b0bc65f268080a18cdb957aa8df8ca5ae86d
 PROJECT := AX620Q_emmc_arm32_k419_sipeed_nanoagent
 KERNEL := $(SDK)/kernel/linux/linux-4.19.125
 DEFCONFIG := $(KERNEL)/arch/arm/configs/axera_$(PROJECT)_defconfig
@@ -116,11 +116,11 @@ rootfs: sdk app
 	  grep -q 'v4l-utils' mk_debian_base.sh || sed -i 's/evtest usbutils binutils/evtest usbutils v4l-utils binutils/' mk_debian_base.sh
 	  grep -q 'v4l-utils' mk_debian_base.sh
 	  # Resolve the vendor's hardcoded Tailscale URL if that version vanished.
-	  pinned="$(grep -oE 'https://pkgs.tailscale.com/stable/debian/pool/tailscale_[^ ]+_armhf\.deb' mk_debian_base.sh | head -n1)"
-	  if ! curl -fsIL --retry 2 "$pinned" >/dev/null; then
-	    candidate="$(curl -fsSL --retry 3 https://pkgs.tailscale.com/stable/debian/dists/trixie/main/binary-armhf/Packages | awk '/^Filename: pool\/tailscale_.*_armhf\.deb$/ {print $2}' | sort -V | tail -n1)"
-	    [[ "$candidate" == pool/tailscale_*_armhf.deb ]]
-	    sed -i "s|$pinned|https://pkgs.tailscale.com/stable/debian/$candidate|" mk_debian_base.sh
+	  pinned="$$(grep -oE 'https://pkgs.tailscale.com/stable/debian/pool/tailscale_[^ ]+_armhf\.deb' mk_debian_base.sh | head -n1)"
+	  if ! curl -fsIL --retry 2 "$$pinned" >/dev/null; then
+	    candidate="$$(curl -fsSL --retry 3 https://pkgs.tailscale.com/stable/debian/dists/trixie/main/binary-armhf/Packages | awk '/^Filename: pool\/tailscale_.*_armhf\.deb$$/ {print $$2}' | sort -V | tail -n1)"
+	    [[ "$$candidate" == pool/tailscale_*_armhf.deb ]]
+	    sed -i "s|$$pinned|https://pkgs.tailscale.com/stable/debian/$$candidate|" mk_debian_base.sh
 	  fi
 	  sudo -E env TARGET_ARCH=armhf DEBIAN_RELEASE=trixie DEBIAN_MIRROR="$(DEBIAN_MIRROR)" bash ./mk_debian_base.sh .
 	  cp "$(BASE_TAR)" "$(PRISTINE)"
