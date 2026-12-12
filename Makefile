@@ -144,11 +144,16 @@ rootfs: sdk app
 
 image: kernel-config rootfs
 	@export PATH="$(SDK_BIN):$$PATH"
-	$(MAKE) -C "$(SDK)/build" p=$(PROJECT) clean
-	$(MAKE) -C "$(SDK)/build" p=$(PROJECT) all -j$(JOBS)
+	sudo env PATH="$$PATH" $(MAKE) -C "$(SDK)/build" p=$(PROJECT) clean
+	sudo env PATH="$$PATH" $(MAKE) -C "$(SDK)/build" p=$(PROJECT) all -j$(JOBS)
 	for symbol in $(UVC_CONFIG); do grep -qx "CONFIG_$$symbol=y" "$(KCONFIG)" || { echo "Kernel config lost $$symbol"; exit 1; }; done
-	$(MAKE) -C "$(SDK)/build" p=$(PROJECT) install
-	$(MAKE) -C "$(SDK)/build" p=$(PROJECT) axp
+	rootfs="$(SDK)/build/out/$(PROJECT)/objs/debian_rootfs"
+	for path in kvmcomm/ui/rigel_ui kvmcomm/ui/kvm_ui kvmcomm/ui/kvm_ui.sipeed kvmapp/server/NanoKVM-Server; do
+	  test -s "$$rootfs/$$path" || { echo "Missing Rigel file: $$path"; exit 1; }
+	done
+	test "$$(stat -c %u "$$rootfs/etc/passwd")" = 0
+	sudo env PATH="$$PATH" $(MAKE) -C "$(SDK)/build" p=$(PROJECT) install
+	sudo env PATH="$$PATH" $(MAKE) -C "$(SDK)/build" p=$(PROJECT) axp
 	cp "$(SDK)/build/out/"*.axp "$(OUT)/"
 	cd "$(SDK)/build/projects/$(PROJECT)"
 	sudo -E bash ./gen_sd_image.sh --update --output "$(OUT)/rigel_sd_update.img"
