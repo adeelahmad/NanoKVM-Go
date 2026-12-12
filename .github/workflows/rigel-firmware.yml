@@ -1,0 +1,31 @@
+name: Rigel Full Firmware
+on:
+  workflow_dispatch:
+  push:
+    branches: [rigel]
+    paths:
+      - Makefile
+      - .github/workflows/rigel-firmware.yml
+permissions:
+  contents: read
+concurrency:
+  group: rigel-firmware
+  cancel-in-progress: false
+jobs:
+  firmware:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Build full firmware
+        run: make
+      - name: Verify images and kernel configuration
+        run: make verify
+      - uses: actions/upload-artifact@v7
+        with:
+          name: rigel-firmware
+          path: dist/firmware/
+          if-no-files-found: error
+          retention-days: 7
